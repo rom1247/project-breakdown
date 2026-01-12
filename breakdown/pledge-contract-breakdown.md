@@ -29,21 +29,21 @@ multiSignature 是一个多签管理合约，维护签名者列表与阈值，�
 
 ```mermaid
 graph TD
-  A["发起人决定调用受保护函数"] --> B["发起人在 multiSignature 上<br>createApplication(to=客户端合约)"]
-  B --> C["生成 msgHash = keccak256(from=发起人, to=目标合约)"]
+  A["发起人决定调用受保护函数"] --> B["发起人在 multiSignature 上<br>createApplication<br>(to=客户端合约)"]
+  B --> C["生成 msgHash =<br>keccak256(from=发起人,<br>to=目标合约)"]
   C --> D["开始收集签名"]
   D --> E["多签所有者 owner<br>调用 signApplication(msghash)"]
   E --> D
-  D --> F{"签名数 >= 阈值 threshold ?"}
+  D --> F{"签名数 >= 阈值<br>threshold ?"}
   F -- 否 --> D
-  F -- 是 --> G["审批就绪<br>getValidSignature(msghash,0) > 0"]
+  F -- 是 --> G["审批就绪<br>getValidSignature<br>(msghash,0) > 0"]
   G --> H["发起人调用客户端合约受保护函数<br>(validCall 前置校验)"]
-  H --> I["客户端计算<br>keccak256(msg.sender, address(this))"]
-  I --> J{"multiSignature 校验通过?"}
+  H --> I["客户端计算<br>keccak256<br>(msg.sender, address(this))"]
+  I --> J{"multiSignature 校验<br>通过?"}
   J -- 是 --> K["函数继续执行"]
   J -- 否 --> L["回退：审批未达阈值"]
-  K --> M["可选：某 owner 撤销签名<br>revokeSignApplication(msghash)"]
-  M --> N{"撤销后签名数仍达阈值?"}
+  K --> M["可选：某 owner 撤销签名<br>revokeSignApplication<br>(msghash)"]
+  M --> N{"撤销后签名数<br>仍达阈值?"}
   N -- 是 --> K
   N -- 否 --> L
 ```
@@ -130,10 +130,10 @@ graph TD
 - 每个池维护两类凭证：spCoin（出借端份额）与 jpCoin（借入端份额），均为 DebtToken 实例
   - PledgePool.sol:PoolBaseInfo.spCoin/jpCoin
 - 在结算后，用户按份额领取对应凭证：
-  - 出借人领取 SP：铸造 spCoin 
-  - 借款人领取 JP：铸造 jpCoin 
+  - 出借人领取 SP：铸造 spCoin
+  - 借款人领取 JP：铸造 jpCoin
 - 在提取阶段按份额销毁凭证：
-  - 出借人提取：销毁 spCoin 
+  - 出借人提取：销毁 spCoin
   - 借款人提取：销毁 jpCoin
 
 **安全与约束**
@@ -146,9 +146,9 @@ graph TD
 
 - 职责：实现“固定期限、抵押支持”的撮合式借贷池，按多签审批推进配置与状态；撮合成功后发放 SP/JP 凭证，按到期或清算结果进行份额提取
 - 构造与依赖
-  - 构造参数：oracle、swapRouter、feeAddress、multiSignature 
+  - 构造参数：oracle、swapRouter、feeAddress、multiSignature
   - 依赖库：ReentrancyGuard、SafeTransfer、IBscPledgeOracle、IUniswapV2Router02、multiSignatureClient
-  - 全局参数：calDecimal=1e18、baseDecimal=1e8、minAmount、baseYear=365 days；全局暂停开关 
+  - 全局参数：calDecimal=1e18、baseDecimal=1e8、minAmount、baseYear=365 days；全局暂停开关
 
 **核心存储**
 
@@ -158,58 +158,58 @@ graph TD
 
 **管理员配置**
 
-- setFee/setSwapRouterAddress/setFeeAddress/setMinAmount：通过多签 validCall 设置费用、路由、费用地址与最小额 
-- setPause：切换全局暂停，影响入池/提现等操作 
-- createPoolInfo：创建池（时间、利率、抵押率、代币、阈值），初始状态为 MATCH 
+- setFee/setSwapRouterAddress/setFeeAddress/setMinAmount：通过多签 validCall 设置费用、路由、费用地址与最小额
+- setPause：切换全局暂停，影响入池/提现等操作
+- createPoolInfo：创建池（时间、利率、抵押率、代币、阈值），初始状态为 MATCH
 
 **撮合期（MATCH）**
 
-- 出借入池：depositLend，按限额与最小额校验更新 lendSupply 
+- 出借入池：depositLend，按限额与最小额校验更新 lendSupply
 - 借款入池：depositBorrow，抵押 borrowToken 更新 borrowSupply
 
 **结算（EXECUTION 或 UNDONE）**
 
-- 触发条件：当前时间 > settleTime 
-- 计算逻辑：按预言机价格将抵押物折算为 lendToken 价值，并按抵押率计算可撮合规模；据此确定 settleAmountLend/settleAmountBorrow 
-- 状态迁移：双方供应均>0 → EXECUTION，否则 → UNDONE 
+- 触发条件：当前时间 > settleTime
+- 计算逻辑：按预言机价格将抵押物折算为 lendToken 价值，并按抵押率计算可撮合规模；据此确定 settleAmountLend/settleAmountBorrow
+- 状态迁移：双方供应均>0 → EXECUTION，否则 → UNDONE
 
 **结算后领取与退款（EXECUTION）**
 
 - 出借人
-  - refundLend：按超额份额退款 
-  - claimLend：按结算额铸造 SP 
+  - refundLend：按超额份额退款
+  - claimLend：按结算额铸造 SP
 - 借款人
-  - refundBorrow：按超额份额退款 
-  - claimBorrow：按总 JP 份额铸造 JP，并领取贷款资金 
+  - refundBorrow：按超额份额退款
+  - claimBorrow：按总 JP 份额铸造 JP，并领取贷款资金
 
 **到期完成（FINISH）**
 
-- 触发条件：当前时间 > endTime 且状态为 EXECUTION 
-- 计算利息：timeRatio × interestRate × settleAmountLend，年化按 baseYear 折算 
-- 兑换与费用：按 lendFee 提高卖出额，在 DEX 将 borrowToken 兑换为 lendToken；要求 amountIn ≥ 本息；多余部分记为费用转给 feeAddress 
-- 借款侧：结算剩余抵押物扣除 borrowFee 得到 finishAmountBorrow 
-- 状态：EXECUTION → FINISH 
+- 触发条件：当前时间 > endTime 且状态为 EXECUTION
+- 计算利息：timeRatio × interestRate × settleAmountLend，年化按 baseYear 折算
+- 兑换与费用：按 lendFee 提高卖出额，在 DEX 将 borrowToken 兑换为 lendToken；要求 amountIn ≥ 本息；多余部分记为费用转给 feeAddress
+- 借款侧：结算剩余抵押物扣除 borrowFee 得到 finishAmountBorrow
+- 状态：EXECUTION → FINISH
 
 **清算（LIQUIDATION）**
 
-- 判定条件：borrowValueNow < settleAmountLend × (1 + autoLiquidateThreshold/baseDecimal) 
-- 执行流程：计算本息与卖出额，进行兑换；amountIn 可小于本息；分别记录 liquidationAmounLend/liquidationAmounBorrow 并扣费 
-- 状态：EXECUTION → LIQUIDATION 
+- 判定条件：borrowValueNow < settleAmountLend × (1 + autoLiquidateThreshold/baseDecimal)
+- 执行流程：计算本息与卖出额，进行兑换；amountIn 可小于本息；分别记录 liquidationAmounLend/liquidationAmounBorrow 并扣费
+- 状态：EXECUTION → LIQUIDATION
 
 **提取与紧急退出**
 
-- 出借提取：销毁 SP，按 FINISH/LIQUIDATION 阶段金额与份额赎回 
-- 借款提取：销毁 JP，按 FINISH/LIQUIDATION 阶段金额与份额赎回 
-- 极端场景 UNDONE：双方紧急退出 
+- 出借提取：销毁 SP，按 FINISH/LIQUIDATION 阶段金额与份额赎回
+- 借款提取：销毁 JP，按 FINISH/LIQUIDATION 阶段金额与份额赎回
+- 极端场景 UNDONE：双方紧急退出
 
 **价格与兑换实现**
 
-- 价格获取：oracle.getPrices([lendToken, borrowToken])，返回两资产价格 
-- 路径与兑换：\_getSwapPath/\_getAmountIn/\_sellExactAmount/\_swap，支持 ETH/Token/Token 路径并记录 Swap 事件 
-- 手续费函数：redeemFees 扣除并将费用转给 feeAddress 
+- 价格获取：oracle.getPrices([lendToken, borrowToken])，返回两资产价格
+- 路径与兑换：\_getSwapPath/\_getAmountIn/\_sellExactAmount/\_swap，支持 ETH/Token/Token 路径并记录 Swap 事件
+- 手续费函数：redeemFees 扣除并将费用转给 feeAddress
 
 **权限与限制**
 
 - 多签审批：所有管理员操作与状态推进均用 validCall 修饰
 - 防重入：所有外部资金相关函数使用 nonReentrant
-- 时间与状态修饰符：notPause、timeBefore/timeAfter、stateMatch、stateNotMatchUndone、stateFinishLiquidation、stateUndone 
+- 时间与状态修饰符：notPause、timeBefore/timeAfter、stateMatch、stateNotMatchUndone、stateFinishLiquidation、stateUndone
